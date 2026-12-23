@@ -1,0 +1,361 @@
+* Syntax
+
+** Types
+#+begin_src nael
+  def two : Nat := 2 -- def <VAR> : <TYPE> := <VAL>
+#+end_src
+
+** \(\lambda\)s
+
+Equivalent in Python
+#+begin_src python :results output
+  def double_fn(n): return 2*n
+  twenty = double_fn(10)
+  print(f"{twenty=}")
+
+  double_alt = lambda n : 2 * n
+  twohundred = double_alt(100)
+  print(f"{twohundred=}")
+  print(f"{(lambda n : 3 * n)(10)=}")
+
+#+end_src
+
+#+RESULTS:
+: twenty=20
+: twohundred=200
+: (lambda n : 3 * n)(10)=30
+
+#+begin_src nael :tangle pres.lean
+  -- def <FN> (<ARG> : <TYPE>) : <RETTYPE> := <EXPR(ARG)>
+  def double_fn (n : Nat) : Nat := 2 * n
+  def twenty := double_fn 10 -- NO PARENTHESIS!!!
+  #eval twenty
+
+  def double_alt : Nat → Nat := fun (n : Nat) => 2 * n
+  def twohundred := double_alt 100
+  #eval twohundred
+
+  #eval (fun n => 3 * n) 10 -- this gives 3 * 10 i.e. 30
+
+#+end_src
+
+* Currying
+#+begin_src python :results output
+  def add(n, m): return n + m
+  def curry_add(n): return lambda t: n + t
+  print(f"{curry_add(3)(4)=}")
+
+#+end_src
+
+#+RESULTS:
+: curry_add(3)(4)=7
+
+#+begin_src nael :tangle pres.lean
+  def add       (n m : Nat) : Nat := n + m
+  def curry_add (n m : Nat) : Nat := n + m
+  #eval curry_add 3 4 -- this is 7
+  #check (curry_add) -- hence the Nat → (Nat → Nat) type
+
+#+end_src
+
+* Types
+
+#+begin_src nael :tangle pres.lean
+  #check 42 -- Nat is default
+  #check (double_fn)
+  #check (add) -- Type: Nat → Nat → Nat
+  #check (add 3)
+  #check Nat → Nat
+#+end_src
+
+x axis : universe
+y axis : degree
+
+| Sort 0     | Sort 0    | *Sort 1* | *Sort 1* | Sort 2 | Sort 2         | Sort 2              | Sort 3                   |
+|------------+-----------+--------+--------+--------+----------------+---------------------+--------------------------|
+|            |           |        |        |        |                |                     | Type 2                   |
+|            |           |        |        | Type 1 | Type 1         | Type 1              | *Type → Type 1*            |
+|            |           | Type   | Type   | *Type*   | *Nat → Type*     | *Nat → Type*          | fun (_ : Type) => Type 1 |
+| Prop       | Prop      | *Bool*   | *Nat*    | Nat    | fun n => Fin n | fun n => vec real n |                          |
+| *True*       | *False*     | true   | 42     |        |                |                     |                          |
+| True.intro | <NO TERM> |        |        |        |                |                     |                          |
+
+~Fin n~ is the type {0..n-1}
+
+** Type 1 column:
+\(\mathbb{R}^3 \neq \mathbb{R}^4\) the function is \(n \mapsto \mathbb{R}^n\)
+
+** Type 2 column:
+\(\mathbb{R}^3 \neq \mathbb{C}^3\) so let's have a function \(\mathbb{K} \mapsto (n \mapsto \mathbb{K}^n)\)
+
+* Propositions
+
+P, Q are propositions, "P ∧ Q → P" is a formula.
+
+** Curry-Howard correspondence
+- Haskell Curry
+- William Alvin Howard
+
+| Logic side                     | Programming side              |
+|--------------------------------+-------------------------------|
+| formula                        | type                          |
+| proof                          | term                          |
+| formula is true                | type has an element           |
+| formula is false               | type does not have an element |
+| logical constant ⊤ (truth)     | unit type                     |
+| logical constant ⊥ (falsehood) | empty type                    |
+| *implication (→)*                | *function type*                 |
+| *conjunction (∧)*                | *product type (struct)*         |
+| *disjunction (∨)*                | *sum type (union)*              |
+| universal quantification       | dependent product type        |
+| existential quantification     | dependent sum type            |
+
+** Modus ponens: P, P→Q then Q
+- P true, there is ~x~ of type P
+- P→Q true, there is ~f~ of with P type param and Q type retval
+- Modus ponens, we ~y = f(x)~ is of type Q, so Q is true
+
+** C++ proof of "P ∧ Q → P"
+Think of Props like C++ template types (without concretization).
+
+#+begin_src C++ :results none
+  template<typename P, typename Q>
+  struct And {
+    P hp; // p : Prop, hp : p
+    Q hq; // q : Prop, hq : q
+  };
+
+  // This function proves (P and Q) -> P
+  template<typename P, typename Q>
+  P pq_impl_p(And<P, Q> hpq) {
+    return hpq.hp;
+  }
+
+  int main () {
+    And<double, int> hpq;
+    // pq_impl_p() is only called if P is needed for another proof
+    return 0;
+  }
+#+end_src
+
+*The purpose of Props is to concentrate on the type without caring too
+much about the data it represents.*
+
+* Simple code
+
+#+begin_src nael :tangle pres.lean
+  -- COMPUTING WITH PROPOSITIONS --
+
+  variable (p q : Prop)
+  theorem pq_impl_p (hpq : p ∧ q) : p := hpq.left
+  #check pq_impl_p
+#+end_src
+
+* Proofs
+** Truth table solution
+| p | q | ¬p | ¬p ∨ q | p → q |   |
+|---+---+----+--------+-------+---|
+| T | T | F  | T      | T     |   |
+| T | F | F  | F      | F     |   |
+| F | T | T  | T      | T     |   |
+| F | F | T  | T      | T     |   |
+
+So (p → q) ↔ (¬p ∨ q) is always TRUE.
+
+** Lean
+#+begin_src nael :tangle pres.lean
+  -- start with OR show ->
+  theorem o2i (hnpq : ¬p ∨ q) : p → q
+  -- the input is the hypothesis of the OR
+  -- i.e. hnpq "of type ¬p ∨ q"
+  -- the result something of type p -> q
+  :=
+    (fun -- implication = function
+    (hp : p) -- implication from p
+    =>
+    Or.elim hnpq -- deconstruct the input OR hypothesis
+    (fun hnp : ¬p => absurd hp hnp) -- if the left side is true, it's a contradiction
+    (fun hq : q => hq)) -- if the right side is true, then it must be true
+
+  theorem i2o (hqp : p → q) : ¬p ∨ q :=
+    Classical.byCases -- of p
+    -- if p, we we apply p -> q and get q (as the right of OR)
+    (fun hp : p => Or.intro_right (¬p) (hqp hp))
+    -- if not p, then we can just use not p (as the left of OR)
+    (fun hnp : ¬p => Or.intro_left q hnp)
+
+  theorem impiffnor : (p → q) ↔ (¬p ∨ q) :=
+    Iff.intro (i2o p q) (o2i p q)
+
+#+end_src
+
+* Different orders of logic
+** 0th order logic
+
+| p | q | ¬p | ¬p ∨ q | p → q |   |
+|---+---+----+--------+-------+---|
+| T | T | F  | T      | T     |   |
+| T | F | F  | F      | F     |   |
+| F | T | T  | T      | T     |   |
+| F | F | T  | T      | T     |   |
+
+** 1st order logic
+Let D(x, y) be the predicate x is a divisor of y.
+∀n : n ∈ ℕ  ∧ D(2, n) ∧ D(3, n) → D(6, n)
+
+What this actually means is:
+
+( D(2, 1) ∧ D(3, 1) → D(6, 1) ) ∧
+( D(2, 2) ∧ D(3, 2) → D(6, 2) ) ∧
+( D(2, 3) ∧ D(3, 3) → D(6, 3) ) ∧
+( D(2, 4) ∧ D(3, 4) → D(6, 4) ) ∧
+...
+
+i.e.
+
+(F ∧ F → T) ∧
+(T ∧ F → T) ∧
+(F ∧ T → T) ∧
+(T ∧ F → F) ∧
+...
+
+** 2nd order logic
+The D can be quantified:
+∃D ∀n : n ∈ ℕ ∧ D(2,n) ∧ D(3,n) → D(6,n)
+
+or (famous) example
+
+∀P : P(0) ∧ (∀n : P(n) → P(n+1)) → ∀n : P(n)
+
+* ∀ quantifier
+
+** Dependent types = relations
+
+The D from the 2nd order section is a function: it takes two numbers
+and gives back a proposition, i.e. a type.
+
+D(2, 4) is a true Prop (it has a proof), D(2, 5) is a false Prop (no proof).
+
+A type which depends on a value like this is a *dependent type*.
+
+#+begin_src nael :tangle pres.lean
+  -- DEPENDENT TYPES ARE RELATIONS --
+
+  def divides (m n : Nat) : Prop := m ∣ n
+  #check (divides)   -- Nat → Nat → Prop: a binary relation
+  #check divides 2   -- Nat → Prop: a predicate ("is even"), curried!
+  #check divides 2 4 -- Prop, true: it has a proof
+  #check divides 2 5 -- Prop, false: it has no proof
+
+#+end_src
+
+Same pattern as ~fun n => Fin n~ in the types table: a function from
+values to types.
+
+** Curry-Howard again
+
+Implication (→) was a function type.
+
+∀ is also a function type, but the return type can *depend* on the
+input value (that's the "dependent product type" row of the table).
+
+| hpq : P → Q  | hpq is a function: proof of P (aka hp) ↦ proof of Q (aka hq) |
+| h : ∀ x, P x | h is a function: x ↦ (proof of P x) -- depends on x!         |
+
+** Proving ∀ = writing a function
+
+#+begin_src nael :tangle pres.lean
+  -- COMPUTING WITH QUANTIFIERS --
+
+  -- pq_impl_p from before, but now "for every x"
+  theorem all_pq_impl_p
+      (α : Type) (P Q : α → Prop)
+      (h : ∀ x : α, P x ∧ Q x)
+      : ∀ x : α, P x :=
+    fun x => -- "let x be arbitrary" = take x as a function argument
+      (h x).left -- h applied to x is a proof of P x ∧ Q x
+  #check all_pq_impl_p
+
+#+end_src
+
+** Using ∀ = function application
+
+#+begin_src nael :tangle pres.lean
+  theorem all_self_eq : ∀ n : Nat, n = n :=
+    fun _ => rfl -- rfl proves n = n by reflexivity
+  #check all_self_eq    -- ∀ (n : Nat), n = n
+  #check all_self_eq 42 -- 42 = 42, i.e. ∀-elimination is just application
+
+#+end_src
+
+Compare with the 1st order expansion: all_self_eq is ONE function,
+but applying it gives 1 = 1, 2 = 2, 3 = 3, ... i.e. infinitely many
+propositions, without writing infinitely many proofs.
+
+** The 1st order example from before
+
+∀n : n ∈ ℕ  ∧ D(2, n) ∧ D(3, n) → D(6, n)
+
+#+begin_src nael :tangle pres.lean
+  theorem div2_div3_impl_div6 : ∀ n : Nat, 2 ∣ n ∧ 3 ∣ n → 6 ∣ n :=
+    -- n ∈ ℕ from the formula became the type of n,
+    -- the rest is the → function as before
+    fun n hdiv23 => by omega -- ∣ needs arithmetic, the omega tactic does it
+
+#+end_src
+
+* ∃ quantifier
+** Curry-Howard one more time
+
+Conjunction (∧) was a product type (struct).
+
+∃ is also a struct, but the type of the second field can *depend* on
+the value of the first field (the "dependent sum type" row).
+
+| hpq : p ∧ q  | hpq is a struct: { hp : proof of p, hq : proof of q } |
+| h : ∃ x, P x | h is a struct: { x, proof of P x } -- depends on x!   |
+
+(This one is NOT expressible with the C++ template trick: the second
+field's type depends on the first field's VALUE.)
+
+** Proving ∃ = giving a witness + proof pair
+
+#+begin_src nael :tangle pres.lean
+  theorem ex_self_eq : ∃ n : Nat, n = n :=
+    ⟨42, rfl⟩ -- the anonymous constructor ⟨witness, proof⟩
+  #check ex_self_eq
+
+  theorem ex_even : ∃ n : Nat, 2 ∣ n :=
+    Exists.intro 4 ⟨2, rfl⟩ -- ⟨42, rfl⟩ is short for this
+    -- (2 ∣ 4 is itself an ∃: ⟨2, rfl⟩ says 4 = 2 * 2)
+  #check ex_even
+
+#+end_src
+
+Note the asymmetry with ∀: ONE witness is enough, we don't need to
+check 1 = 1, 2 = 2, 3 = 3, ...
+
+** Using ∃ = deconstructing the pair
+
+#+begin_src nael :tangle pres.lean
+  -- all_pq_impl_p from before, but now with ∃
+  theorem ex_pq_impl_ex_p
+      (α : Type) (P Q : α → Prop)
+      (h : ∃ x : α, P x ∧ Q x)
+      : ∃ x : α, P x :=
+    Exists.elim h -- deconstruct h, like Or.elim before
+      (fun x hpq => -- we get SOME x and a proof of P x ∧ Q x
+        ⟨x, hpq.left⟩) -- reuse the same x as the witness
+  #check ex_pq_impl_ex_p
+
+#+end_src
+
+We can't ask for the witness like ~h 42~ with ∀: elimination only
+gives us SOME x about which we know nothing except P x ∧ Q x.
+
+** ∀ vs ∃ summary
+
+|   | prove by                | use by                  |
+|---+-------------------------+-------------------------|
+| ∀ | writing a fun           | applying to a value     |
+| ∃ | a ⟨witness, proof⟩ pair | deconstructing the pair |

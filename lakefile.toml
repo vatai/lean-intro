@@ -1,0 +1,16 @@
+name = "pres"
+version = "0.1.0"
+defaultTargets = ["main"]
+
+[[lean_lib]]
+name = "pres"
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+
+[[require]]
+name = "lean-fmt"
+git = "https://github.com/jcreinhold/lean-fmt"
+rev = "v4.34.0-rc2"
+
